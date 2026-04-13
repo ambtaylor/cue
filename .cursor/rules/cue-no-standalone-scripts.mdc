@@ -1,0 +1,19 @@
+---
+description: Prevent creation of standalone test scripts — use toolkit MCP tools instead
+globs: scripts/test_*.py, scripts/**/test_*.py
+---
+
+# No Standalone Test Scripts
+
+Do NOT create standalone test scripts in `scripts/`. All service interactions must go through toolkit MCP tools registered in `.cue/registry/skills.yaml`.
+
+## Instead of creating a script:
+1. Check `skills.yaml` for an existing toolkit covering the target service
+2. Use the toolkit's MCP tool (via the skill's SKILL.md instructions)
+3. If no toolkit exists, create one following `tool-skill-promotion.md`
+
+## Why:
+- Standalone scripts accumulate and become stale
+- They bypass credential resolution (vault chain)
+- They duplicate logic already in MCP tools
+- They are not discoverable by agents

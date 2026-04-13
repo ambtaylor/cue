@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# depmap_circular — SCC / circular clusters from depcruise JSON or Python AST map JSON.
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="${1:-.}"
+ROOT="$(cd "$ROOT" && pwd)"
+
+# shellcheck source=depmap_common.sh
+source "${SCRIPT_DIR}/depmap_common.sh"
+
+lang="$(depmap_detect_lang "$ROOT")"
+src="$(depmap_src_dir "$ROOT")"
+
+case "$lang" in
+  typescript)
+    depmap_check_depcruise_ts "$ROOT"
+    (cd "$ROOT" && npx dependency-cruiser --no-config --ts-pre-compilation-deps --output-type json "$src") | python3 "${SCRIPT_DIR}/graph_cycles.py"
+    ;;
+  python)
+    python3 "${SCRIPT_DIR}/python_ast_map.py" "$ROOT" "$src" | python3 "${SCRIPT_DIR}/graph_cycles.py"
+    ;;
+  *)
+    echo "depmap_circular: could not detect language for $ROOT" >&2
+    exit 1
+    ;;
+esac

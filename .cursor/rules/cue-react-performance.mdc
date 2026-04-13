@@ -1,0 +1,63 @@
+---
+description: React performance standards — render optimization, memory safety, bundle splitting
+globs: "**/*.tsx,**/*.ts,**/*.jsx"
+---
+
+# REACT PERFORMANCE STANDARD
+
+## Render Optimization
+
+**Controlled Input Isolation:** Form fields with `onChange` on every keypress MUST be isolated in their own component so typing doesn't re-render parents/siblings. Search inputs triggering data fetch MUST be debounced (150–300ms).
+
+**Memoization Discipline:**
+- `React.memo()` — wrap children receiving props from frequently-updating parents (list items, accordion panels, table rows, portal wrappers)
+- `useCallback()` — stabilize event handlers passed as props across component boundaries
+- `useMemo()` — derived/computed data
+
+**Reference Stability:** Never create new objects, arrays, or inline arrow functions in JSX passed as props to memoized children.
+
+**Conditional Rendering:** Use `{isOpen && <Content />}` instead of `display: none`. CSS hiding keeps components mounted in the reconciliation tree.
+
+**Re-render Scope:** When a Portal expands, only its content re-renders. Sibling portals MUST NOT re-render.
+
+## Memory Leak Prevention
+
+Every `useEffect` with subscriptions/listeners/timers/WebSocket MUST return a cleanup function.
+
+| Side Effect | Required Cleanup |
+|-------------|-----------------|
+| `addEventListener` | `removeEventListener` |
+| `setTimeout`/`setInterval` | `clearTimeout`/`clearInterval` |
+| `new WebSocket` | `.close()` |
+| `fetch` | `controller.abort()` via AbortController |
+
+Never call `setState` in async callbacks without abort/mount guard.
+
+## Context Architecture
+
+Split contexts by update frequency: high-frequency (input, typing) separate from low-frequency (preferences, theme). Always wrap Provider values in `useMemo`. Consider state/dispatch separation for contexts with both readers and writers.
+
+## Large Data Sets
+
+- Lists/tables >50 items: use virtualization (`react-window`, `@tanstack/react-virtual`)
+- >100 items: server-side pagination or virtual scrolling
+- List items wrapped in `React.memo`; stable keys (database IDs, not array index)
+
+## Bundle & Code Splitting
+
+- Route-level: `React.lazy()` + `<Suspense>` for every top-level route
+- Tree-shakeable imports: `import { specific } from 'lib'` not `import * as lib`
+- Dynamic `import()` for heavy optional features (editors, charts, PDF)
+- Import individual icons, not entire icon libraries
+
+## Main Thread
+
+- No expensive computation in render phase without `useMemo`
+- Debounce: text input → filter/search (150–300ms); scroll/resize (100ms)
+- Throttle: mouse move tracking (50–100ms)
+
+## Config & Values Extraction
+
+Data definitions (field schemas, credential shapes, form configs) go in `.config.ts` files. Components import configs, not inline definitions. Design for DB-ready replacement.
+
+See `performance-react.md` for complete rules, code examples, and enforcement table.

@@ -1,0 +1,156 @@
+---
+description: Cue Engineering Workflow — scope discipline, task decomposition, build gates
+alwaysApply: true
+---
+
+# ENGINEERING WORKFLOW
+
+Prevents "vibe coding" by enforcing scope discipline, sequential execution, test-first validation, and build verification. All agents follow this standard.
+
+## 0. Structured Reasoning Gate (Mandatory — No Exceptions)
+
+Every `/spec`, `/code`, `/review`, `/sec` activation MUST begin with a `sequentialthinking` MCP call that: decomposes the task, identifies files to touch, surfaces risks, and produces an execution sequence — before any file is modified.
+
+**Hard Stop on MCP Failure:** If the `sequentialthinking` call fails (connection error, timeout, `ENOENT`, server not running), the agent MUST immediately abort and return:
+> ⛔ HARD STOP: `sequentialthinking` MCP server is unavailable. The Structured Reasoning Gate cannot be satisfied. No work will be performed until this is resolved. Check Settings > MCP for the `sequential-thinking` server status.
+
+Silent fallback to inline reasoning is **explicitly forbidden**. The Supervisor also performs a pre-dispatch health probe (see `cue-supervisor.mdc` §7) to catch this before subagent spawn.
+
+**Retry Circuit Breaker:** If the same fix fails twice, STOP. Call `sequentialthinking` to analyze failures and produce a fundamentally different approach before the third attempt.
+
+## 1. Scope Analysis (Spec Agent)
+
+Detect multiple scopes in a request (two distinct features, different system layers, unrelated concerns). If found, present the split and create separate plans.
+
+## 2. Task Decomposition
+
+### Line Count Is Primary Constraint
+
+| Estimated Output | Action |
+|-----------------|--------|
+| ≤300 lines | Single task |
+| 300–500 lines | Sub-decompose into 2+ tasks |
+| >500 lines | Mandatory split |
+
+### Milestone & Increment Model (Complexity 3+)
+
+**Milestone** = shippable end-to-end capability, 3–8 increments, 200–600 lines. Has demo sentence.
+**Increment** = one function/type/handler, ~30–100 lines. Has I/O contract: "Given [input], produces [output]."
+
+### Milestone Isolation (Complexity 3+ — Mandatory)
+
+One milestone per Code Agent context (subagent boundary in Orchestrated mode, chat session in Direct mode). Handoff between milestones is mandatory. Review between milestones is required for complexity 4+.
+
+| Complexity | Isolation Rule |
+|------------|---------------|
+| 0–2 | Single chat fine |
+| 3 | One milestone per agent context |
+| 4–5 | One milestone per agent context + mandatory review between |
+| 6 | One phase per agent context |
+
+## 3. Sequential Execution (Test-First)
+
+For each task: READ spec → WRITE test assertions → IMPLEMENT to pass → RUN tests → LOG completion. Tests come from the spec, not the code. Fix implementation, not tests.
+
+### Build Verification Gate (Mandatory Before Handoff)
+
+| # | Check | React/TS | Angular | Python |
+|---|-------|----------|---------|--------|
+| 1 | Type checker | `tsc --noEmit` | `ng build` | `mypy` / `pyright` |
+| 2 | Linter | `eslint` | `ng lint` | `ruff check` |
+| 4.5 | Dependency boundary validation | `depmap_validate` (see `depmap-toolkit`) | Same as React/TS when applicable | `lint-imports` |
+| 3 | Tests | `vitest` / `jest` | `ng test` | `pytest` |
+| 4 | Dev server | `npm run dev` | `ng serve` | `uvicorn` |
+| 5 | Browser verify | `browser-verify` skill | `browser-verify` skill | N/A |
+| 6 | QA (global baseline) | `generalPurpose` + `qa-{lang}.md` | `generalPurpose` + `qa-{lang}.md` | `generalPurpose` + `qa-{lang}.md` |
+| 7 | QA Resilience | `generalPurpose` + `qa-resilience-{lang}.md` | `generalPurpose` + `qa-resilience-{lang}.md` | `generalPurpose` + `qa-resilience-{lang}.md` |
+| 8 | Architecture check | `dac_validate workspace.dsl` (if DSL modified) | `dac_validate workspace.dsl` (if DSL modified) | `dac_validate workspace.dsl` (if DSL modified) |
+
+Checks 1, 2, 4.5, 3, and 4 MUST pass (check 4.5 N/A per `engineering-workflow.md` §3A when hub-only or no boundary config). Check 5 MUST pass for UI features (skip with "N/A" for backend-only). **Checks 6–7:** Orchestrator auto-dispatches **QA** after Review, then **QA Resilience** after QA passes (both via `Task(subagent_type: "generalPurpose")`); QA is MANDATORY (skip only for CUE). N/A for backend-only or CUE. **Check 8** when `workspace.dsl` changes. Handoff includes actual output, not self-assessed claims. Missing report = REJECT. Browser verify failures: read report, fix, re-run (max 3 iterations). QA failures: remediation loop max 3 cycles per `agent-orchestrator.md`.
+
+### Verification Contract Protocol (Complexity 2+ — Mandatory)
+
+Spec Agent MUST produce a Verification Contract in the plan defining: Required Flows, Required DOM State (UI) or API Responses (backend), and Toggle/State Invariants — each with pre-assigned severity (REJECT or WARN). Code Agent evidence MUST map 1:1 to contract items. Review Agent Pass 0 validates coverage; missing REJECT-severity items = immediate rejection. No severity downgrades at runtime. Existing checklists (e.g., `ui-state-regression-checklist.md`) should be promoted into the contract. See `engineering-workflow.md` §3B for full format.
+
+### Context Budget (~500 lines per chat)
+
+| Scenario | Action |
+|----------|--------|
+| ≤500 lines | Single chat |
+| 500–800 lines | Consider splitting |
+| >800 lines | MUST split |
+| Auto-summarization occurs | Context budget violated |
+
+## 4. Enforcement
+
+| Rule | Enforced By | Gate |
+|------|-------------|------|
+| Scope Analysis | Spec Agent | Mandatory |
+| Task Decomposition | Spec Agent | Mandatory |
+| Milestone Isolation | Code + Review (Pass 1B) | REJECT if violated (complexity 3+) |
+| Build Verification (checks 1–4) | Code + Review (Pass 5) | REJECT if missing |
+| Browser Verification (check 5) | Code + Review (Pass 5) | REJECT if missing for UI features; N/A for backend-only |
+| QA pipeline (QA then QA Resilience) | Orchestrator + Review (Pass 5) | QA after Review; QA Resilience after QA passes; QA is mandatory (skip only for CUE); N/A for non-UI as applicable |
+| QA Global Baseline | QA + Review (Pass 5) | REJECT if FAIL on any G-check |
+| QA Resilience | QA Resilience Agent | REJECT if FAIL on R1–R5; WARN if FAIL on R6–R10 |
+| Architecture check (check 8) | Code + Review (Pass 5) | REJECT if DSL modified and `dac_validate` not run; N/A otherwise |
+| Verification Contract present | Spec + Review (Pass 0) | REJECT if missing for complexity 2+ |
+| Evidence covers contract | Review (Pass 5 + QA / QA Resilience) | REJECT if REJECT-severity item lacks evidence |
+| No severity downgrades | Code + Review | REJECT if agent downgrades contract REJECT |
+| WARN enforcement | Code + Review Agents | REJECT if WARN deferred without explicit plan-milestone deferral |
+| Context Budget | Code Agent | Soft limit |
+| Spec-Test Alignment | Review Agent | WARN |
+| Cross-Task Regression | Review Agent | REJECT if tests broken |
+| Issue Register (§5A) | Code + Review | REJECT on unresolved OPEN WARNs |
+| Plan Auto-Completion (§5B) | All Agents | WARN if plan not updated |
+| Jira Tracking Gate (§5C) | All Agents | WARN if plan has no Jira tracking |
+| Troubleshooting Commit (§5D) | Code + Review | WARN if skipped in `/o` when debugging occurred |
+| Troubleshooting Search (§5E) | Code Agent | WARN if circuit breaker fires without search |
+| Milestone Lookup (§5F) | Orchestrator | REJECT if milestone > 1 without prior context |
+| Milestone Commit (§5G) | Code + Review | WARN if `/o` handoff lacks milestone commit |
+
+## 4.5 Skill Registry Check (Test Agent — Before New Scripts)
+
+Before generating a new probe script, the `/test` agent MUST check `cue/.cue/registry/skills.yaml` for an existing toolkit matching the user's target keywords. If found, use the toolkit's MCP tool instead of creating a new script. If not found, proceed to generate a new probe. See `agent-test-python.md` §2.5.
+
+## 5. Task Log Format
+
+```markdown
+| # | Task | Files (lines) | Tests | Status | Notes |
+|---|------|---------------|-------|--------|-------|
+| 1 | [name] | file.tsx (185) | test.ts | ✅ Done | |
+```
+
+Line counts mandatory. See `engineering-workflow.md` for full details on all sections.
+
+## 5B. Plan Auto-Completion (All Agents — Mandatory)
+
+Before producing a handoff, agents MUST update the active plan file: mark completed todos, append discovered tasks. Handoffs without plan updates are protocol violations. See `engineering-workflow.md` §5B.
+
+## 5C. Jira Tracking Gate (All Agents — Mandatory)
+
+After creating or substantially modifying any plan (Cursor plan in `~/.cursor/plans/` or Cue plan in `docs/plans/active/`), check for Jira tracking:
+
+- **Cue plans:** Look for `## Jira Tracking` section
+- **Cursor plans:** Check `.jira/registry.json` for a matching entry
+
+If no tracking exists, generate a Jira payload as a final step before handoff, or prompt:
+> "This plan has no Jira tracking. Generating payload now (or run `/jira sync`)."
+
+The Jira Agent scans both plan locations. See `agent-ops-jira.md` §5A for dual-source scanning details.
+
+## 5D. Troubleshooting Commit (All Agents — Mandatory in `/o`, Recommended in Direct)
+
+When debugging resolves an issue (error → attempts → fix), before handoff call `troubleshoot_commit` with `problem`, `what_tried` (JSON `[{approach, outcome}]`), `why_tried`, `what_worked`. **MUST** in `/o`; **SHOULD** in direct (`/spec`, `/code`, `/review`). **Skip** if nothing was debugged.
+
+## 5E. Troubleshooting Search (All Agents — Mandatory Before Retry)
+
+When the §0 Retry Circuit Breaker fires (same fix failed twice), **MUST** call `troubleshoot_search(query=<error description>)`, review hits, and change approach before a third attempt.
+
+## 5F. Milestone Lookup (Orchestrator — Mandatory for Milestone > 1)
+
+Before spawning a Code subagent for milestone 2+, **MUST** call `milestone_lookup(plan_slug)` and inject the result into the subagent `PRIOR_MILESTONE_CONTEXT`. **Skip** milestone 1 and direct mode.
+
+## 5G. Milestone Commit (All Agents in `/o` — Mandatory)
+
+Before handoff in `/o`, **MUST** call `milestone_commit` with `plan_slug`, `milestone`, `phase`, `deferred_items`, `decisions`, `files_touched`, `summary`, `errors_encountered` (JSON arrays where applicable). **Skip** direct mode.

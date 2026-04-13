@@ -1,0 +1,66 @@
+---
+description: UX Behavior — self-describing UI, empty states, progressive disclosure, help panels
+globs: "**/*.tsx"
+---
+
+# UX BEHAVIOR STANDARDS
+
+Applied as a **second pass** after code is structurally complete. The Coding Agent builds architecture first; UX behavior is layered on afterward.
+
+## Self-Describing UI Principles
+
+| Goal | Design Elements |
+|------|----------------|
+| Feel Easy | Accordion hides complexity; limited visible options; color-coded sections |
+| Feel Relaxing | Generous whitespace; no modal interruptions; inline expansion |
+| Self-Describing | Clear titles; icons reinforce meaning; inline status indicators |
+
+## Required Elements
+
+### Empty States
+When a section has no content, show: contextual icon, "nothing here" message, explanation of what belongs, primary action button, link to documentation.
+
+### Help Panels
+Every section MUST have a help toggle with: title, description, requirements list, next steps, documentation links.
+
+### Field Hints
+Every non-obvious form field MUST have helper text (always visible for complex fields, on-focus for simple).
+
+### Action Tooltips
+Buttons with non-obvious actions MUST have tooltips explaining what happens.
+
+### Status Explanations
+Status indicators MUST be self-explaining on hover: title, description, details, suggested action.
+
+## Progressive Disclosure
+
+### Content Depth Tiers
+
+| Tier | Show | When |
+|------|------|------|
+| Tier 1 (Portal headers) | Title + short summary | Always visible |
+| Tier 2 (Expanded portal) | Sections, forms, tables | When expanded |
+| Tier 3–4 (Nested detail) | Row expansion, sub-sections | On demand |
+
+### Key Rules
+- Disabled elements: show with clear reason (tooltip), don't hide
+- Summary bar: global status + key metrics, no duplicated detail
+- Multi-step flows: show progress ("Step 2 of 4"), enable next when current satisfied
+- Persist progress markers so returning users see appropriate tier
+
+## Decision Flow
+
+1. Is this summary or detail? → Summary bar vs portal content
+2. What depth tier? → Tier 1 header only vs Tier 2 main content vs Tier 3+ nested
+3. Enable condition? → Show disabled with explanation until condition met
+4. Multi-step flow? → Show progress, enable next step on completion
+5. Progress marker? → Don't re-show intro content for returning users
+
+## Anti-Patterns
+- Assuming users know the workflow
+- Leaving empty states blank
+- Using jargon without explanation
+- Hiding features without discovery path
+- Showing errors without solutions
+
+See `ux-behavior.md` for complete implementation priority phases and review checklist.

@@ -1,0 +1,35 @@
+---
+description: Python performance gates — async I/O, connection pooling, memory, query efficiency, response time targets
+globs: "**/*.py"
+---
+
+# PYTHON PERFORMANCE STANDARD (Summary)
+
+Auto-loaded for all `.py` files. Full standard with code examples and enforcement table: `performance-python.md`.
+
+## Quick Gates (REJECT on violation)
+
+1. **No sync blocking in async handlers** — `requests.get()`, `time.sleep()`, `open().read()`, `subprocess.run()` inside `async def` = REJECT
+2. **Timeouts required** — Every outbound HTTP call and DB query MUST have an explicit timeout
+3. **Connection pooling** — DB connections and HTTP clients MUST be pooled at app level (lifespan), not created per-request
+4. **No N+1 queries** — Fetching children one-by-one per parent row is prohibited; use JOINs or batch `WHERE IN`
+5. **Parameterized queries only** — SQL via string concatenation or f-strings with user input = REJECT
+
+## Quick Gates (WARN)
+
+6. **Sequential awaits for independent I/O** — Use `asyncio.gather()` or `TaskGroup`
+7. **Unbounded caches** — In-memory caches MUST have `maxsize` or TTL limits
+8. **Large result sets in memory** — Use generators, cursors, or `StreamingResponse` for >1000 rows
+9. **Missing pagination** — List endpoints MUST support offset/limit or cursor pagination
+10. **Missing request timing** — Log duration for every request via middleware
+
+## Response Time Targets
+
+| Endpoint Type | p95 Target | Hard Limit |
+|---------------|-----------|------------|
+| Health check | <50ms | 200ms |
+| Simple CRUD | <100ms | 500ms |
+| Aggregation | <500ms | 2000ms |
+| External proxy | <1000ms | 5000ms |
+
+See `performance-python.md` for complete rules, code examples, and enforcement table.

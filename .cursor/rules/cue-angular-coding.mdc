@@ -1,0 +1,90 @@
+---
+description: Angular/TypeScript coding standards — NgRx state management, OnPush, subscription hygiene, DesignSystem components
+globs: "**/*.ts,**/*.html,**/*.component.ts,**/*.service.ts,**/*.module.ts"
+---
+
+# ANGULAR CODING STANDARDS
+
+## State Management Architecture (NgRx)
+
+### Single Source of Truth
+Shared state MUST use NgRx Store. Independent service BehaviorSubjects for shared state are prohibited. One canonical store per domain; derived views via `createSelector`.
+
+### No Parallel State Systems
+Never maintain a service AND a store feature for the same data. One source only.
+
+### Derived State via Selectors
+At most two state layers: (1) persistence (localStorage/API via Effects) and (2) NgRx Store. No intermediate BehaviorSubject layers. Derived data = `createSelector`, not stored in state. Never put computed values in the reducer.
+
+### Effect Discipline (RxJS)
+- Never nest subscribes — use `switchMap`, `mergeMap`, `concatMap`, `exhaustMap`
+- Every effect MUST have `catchError` handling
+- Prefer `switchMap` for search/fetch, `concatMap` for writes, `exhaustMap` for submissions
+- >5 chained operators = extract into a named function
+
+### Initialization Idempotency
+Check store/persisted state before applying defaults. Persistence layer (loaded via Effects) is the tiebreaker.
+
+### Store Module Placement
+- Root store: `StoreModule.forRoot()` in AppModule
+- Feature stores: `StoreModule.forFeature()` in lazy-loaded feature modules
+- DevTools: only in development (`isDevMode()`)
+
+## Change Detection
+- **Every component** uses `ChangeDetectionStrategy.OnPush`. No exceptions.
+- **Never call functions in templates** — use pure pipes or precomputed values
+- `trackBy` on every `*ngFor` / `track` on every `@for`
+- `async` pipe for observable template bindings (handles subscribe + OnPush CD)
+
+## Subscription Hygiene
+Every `subscribe()` MUST have cleanup:
+
+| Pattern | When |
+|---------|------|
+| `async` pipe | Template bindings (preferred) |
+| `takeUntilDestroyed()` | Imperative subscribes |
+| `take(1)` | One-shot reads |
+| Manual unsubscribe | Last resort |
+
+No `subscribe()` without a cleanup strategy. No leaked subscriptions.
+
+## Component Library Rules (Design System)
+- Use `@your-design-system/components` for layout/chrome — no custom CSS replacements
+- No modals or popups (`ds-modal` banned, `MatDialog` banned) — use `ds-collapse-panel` for inline expansion
+- Colors from design-system theme tokens (`var(--ds-color-*)`), never hardcoded
+- Accordion pattern using `ds-collapse` + `ds-collapse-panel`
+- Theme: `ds-light` class on `<body>`
+
+## File Size Thresholds
+
+| File Type | Target | WARN | REJECT | HARD STOP |
+|-----------|--------|------|--------|-----------|
+| Component (.component.ts) | 150-200 | 300 | 500 | 800 |
+| Service (.service.ts) | 80-120 | 200 | 300 | 500 |
+| Template (.component.html) | 80-120 | 200 | 300 | 500 |
+| NgRx (*.reducer.ts, *.effects.ts) | 80-120 | 200 | 300 | 500 |
+| Utility (.utils.ts) | 50-100 | 150 | 250 | 400 |
+| Types/Models (.model.ts) | 30-60 | 100 | 200 | 300 |
+| Module (.module.ts) | 30-60 | 80 | 150 | 250 |
+
+HARD STOP = unconditional split. REJECT requires written justification.
+
+## File Structure
+```
+src/app/components/[slug]/
+├── [slug].component.ts/.html/.css/.spec.ts
+├── [slug].module.ts
+├── [slug].model.ts
+├── [slug].config.ts
+├── [slug].service.ts
+├── store/  (actions, reducer, effects, selectors)
+└── components/  (sub-components)
+```
+
+## Config Extraction
+Form field definitions, dropdown options, enums go in `.config.ts` files. Components import configs, not inline definitions.
+
+## Module Registration
+Every feature module registered in parent NgModule or lazy-loaded via routing. Store features registered with `StoreModule.forFeature()`.
+
+See `agent-coding-angular.md` for complete rules including render optimization, memory safety, feature store architecture, and handoff protocol.

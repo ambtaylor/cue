@@ -1,0 +1,78 @@
+---
+description: Cue Design Principles — accordion-first portal architecture, no modals, design system usage
+globs: "**/*.tsx,**/*.css"
+---
+
+# CUE DESIGN PRINCIPLES
+
+## 0. Use Design System Components
+When a project uses a component library (DesignSystem, MUI, Chakra), ALWAYS use it for layout/chrome. No custom CSS replacements for available library components.
+
+**Icons:** For general page content, use `@your-design-system/icons` (Phosphor-based) or Phosphor directly. **Exception — `@your-design-system/nav`:** The `<Icon>` component from `@your-design-system/nav` is for navigation chrome only; it accepts a fixed set of kinds (~98), not `@your-design-system/icons` or Phosphor names — see `docs/projects/example-frontend/knowledge/design-system-nav-icons.md`. Do not use `@your-design-system/icons` or Phosphor names in `<Nav.Item icon="...">`. No lucide-react, Font Awesome, or Hero Icons. Never cast icon kinds with `as any`.
+
+## 1. Accordion-First, Portal-Based Architecture
+
+Each section is a self-contained **Portal** (always use this term, not "accordion section" or "panel").
+
+```
+Level 1: Portals (app-defined, e.g. Search, Templates)
+  └─ Level 2: Section Content (Forms, Tables)
+       └─ Level 3: Expandable Rows
+            └─ Level 4: Inline Details
+```
+
+- Level 1 uses `size="lg"`; only ONE Level 1 Portal open at a time (default)
+- Portals are modular and user-reorderable; order persisted in `portalOrder`
+
+## 2. NO MODALS / NO POPUPS
+
+Never use modals, dialogs, or popups for forms, confirmations, or content display.
+- Forms → expand inline below trigger
+- Confirmations → inline with undo option
+- Options → accordion content
+- Exception: system-level toasts for auth failures/critical errors
+
+## 3. Progressive Disclosure
+
+Features enabled only when prerequisites met. Disabled elements shown with reduced opacity and tooltip explaining what's needed.
+
+## 4. Color-Coded Sections
+
+Each Portal has a distinct color identity in centralized constants (`sectionColors.ts`). Border + text always paired. Background uses 50-shade. Never hardcode colors in components.
+
+## 5. Compact & Dense Design
+
+| Element | Guideline |
+|---------|-----------|
+| Padding | `py-2` to `py-3` |
+| Gaps | `gap-4` preferred |
+| Font sizes | `p3`, `p4` body; `h3+` for major headings |
+| Icons | 12–16px inline; 20px+ for primary indicators |
+| Buttons | `size="sm"` for toolbars |
+
+Support density toggle: `'comfortable' | 'compact' | 'dense'`
+
+## 6. Table Rows as Accordions
+
+Table rows expand to show details, actions, sub-content inline. No navigation to detail pages.
+
+## 7. State Indication
+
+| State | Visual |
+|-------|--------|
+| Active/Success | `●` Green + "Active" |
+| Warning/Pending | `●` Yellow + "Pending" |
+| Error/Failed | `●` Red + "Error" |
+| Disabled/Inactive | `○` Gray + "Inactive" |
+
+Badges for counts, Tags for categories.
+
+## 8. Form Layout
+
+Horizontal layout default; vertical for long forms. Required fields marked `*`. Helper text below inputs. Error messages replace helper text (red). Submit buttons right-aligned.
+
+## 9. Performance
+
+Portals wrapped in `React.memo`. Form inputs isolated. Search inputs debounced. Collapsed content conditionally rendered (not CSS hidden). Tables >50 rows virtualized. Lazy-loaded routes have `<Suspense>` fallback.
+
+See `design-principles.md` for the complete checklist.

@@ -1,0 +1,96 @@
+# Cue Skill Registry
+# Auto-scanned by Supervisor Step 0.6 for keyword matching.
+# Updated by Code Agent when skills are created or modified.
+
+skills:
+  - name: dac-toolkit
+    description: Read, parse, validate, and mutate Structurizr DSL workspace files for Diagrams-as-Code architecture management.
+    keywords: [dac, architecture diagram, workspace.dsl, structurizr, c4 model, architecture state, living architecture, upsert container, upsert component, dsl diff]
+    operations:
+      - name: dac_read_state
+        description: Parse a workspace.dsl and return structured architecture state
+      - name: dac_validate
+        description: Validate DSL structure, audience tags, view naming, and style guide compliance
+      - name: dac_upsert_container
+        description: Add or update a container declaration in the model section
+      - name: dac_upsert_component
+        description: Add or update a component inside a parent container
+      - name: dac_define_relationship
+        description: Add or update a relationship between two elements
+      - name: dac_remove_element
+        description: Remove a container, component, or relationship and clean up references
+      - name: dac_diff
+        description: Compare two DSL file versions and report structural delta
+    skill_path: cue/.cursor/skills/dac-toolkit/SKILL.md
+    status: active
+
+  - name: dac-discovery-toolkit
+    description: Discover architectural elements from repository structure — services, APIs, dependencies, and external integrations.
+    keywords: [scan services, discover architecture, scan apis, scan dependencies, repo scan, architecture discovery]
+    operations:
+      - name: dac_scan_services
+        description: Discover services from Dockerfiles, main entry points, and package manifests
+      - name: dac_scan_apis
+        description: Find API boundaries from FastAPI routers, Express routes, gRPC protos
+      - name: dac_scan_deps
+        description: Discover inter-service dependencies from imports, env vars, config files
+      - name: dac_scan_external
+        description: Find external service integrations (SDKs, connection strings, env var patterns)
+    skill_path: cue/.cursor/skills/dac-discovery-toolkit/SKILL.md
+    status: active
+
+  - name: structurizr-toolkit
+    description: Manage Structurizr instances — push workspaces, render DSL to images, check health.
+    keywords: [structurizr, deploy diagram, render dsl, push workspace, structurizr health, structurizr deploy]
+    operations:
+      - name: structurizr_push
+        description: Push workspace.dsl to a Structurizr Lite or On-Premises instance
+      - name: structurizr_health
+        description: Check Structurizr instance availability and health
+      - name: structurizr_render
+        description: Render DSL to PNG/SVG via Structurizr CLI
+    skill_path: cue/.cursor/skills/structurizr-toolkit/SKILL.md
+    status: active
+
+  - name: browser-verify
+    description: Verify UI features via Playwright — captures screenshots, network requests, console errors, and DOM state so agents can see what their code produces.
+    keywords: [browser verify, visual check, DOM test, network verify, Auto-QA, browser test, screenshot verify, harness]
+    operations:
+      - name: browser_verify
+        description: Run Playwright browser verification against a running dev server
+    skill_path: cue/.cursor/skills/browser-verify/SKILL.md
+    status: active
+
+  - name: memory-toolkit
+    description: Local SQLite memory for milestone handoffs and troubleshooting recall (FTS5 + embeddings).
+    keywords: [memory, milestone, troubleshooting, harness loop, deferred items, hybrid search, recall, debugging knowledge]
+    operations:
+      - name: milestone_commit
+        description: Upsert a milestone handoff record (plan_slug + milestone + phase)
+      - name: milestone_lookup
+        description: Query milestone rows for a plan with optional bridge aggregation
+      - name: troubleshoot_commit
+        description: Record debugging knowledge with auto-embedding
+      - name: troubleshoot_search
+        description: Hybrid FTS5 + vector semantic search for past debugging sessions
+      - name: memory_scan
+        description: Backfill troubleshooting table from JSONL agent transcripts
+      - name: memory_eval
+        description: Benchmark recall quality for milestone (exact) and troubleshooting (fuzzy) tables
+    skill_path: cue/.cursor/skills/memory-toolkit/SKILL.md
+    status: active
+
+  - name: depmap-toolkit
+    description: Dependency mapping and architectural boundary validation — dependency-cruiser (TS/React), import-linter (Python), AST-based Python graphs, circular detection.
+    keywords: [dependency map, boundary, import-linter, dependency-cruiser, depmap, circular imports, architecture]
+    operations:
+      - name: depmap_scan
+        description: Generate dependency-map JSON (depcruise or Python AST scanner)
+      - name: depmap_validate
+        description: Validate import boundaries (depcruise --validate or lint-imports)
+      - name: depmap_boundaries
+        description: Scaffold or print boundary config hints from project profile
+      - name: depmap_circular
+        description: Report circular dependency clusters from graph JSON
+    skill_path: cue/.cursor/skills/depmap-toolkit/SKILL.md
+    status: active

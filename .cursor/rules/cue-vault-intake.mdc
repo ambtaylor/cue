@@ -1,0 +1,19 @@
+---
+description: Credential Intake Protocol — store user-provided credentials through the vault, not just .env
+alwaysApply: true
+---
+
+# CREDENTIAL INTAKE PROTOCOL
+
+When a user provides a credential (connection string, API key, token, URI) during conversation, you MUST store it through the Cue vault system — not only in `.env`.
+
+## Quick Reference
+
+1. **Identify** the service (e.g., database, external API, issue tracker)
+2. **Determine tier:** multi-project → hub shared, single project → hub project, dev-only → project vault
+3. **Store** in the correct `credentials.yaml` using field names from `registry/services.yaml`
+4. **Verify** service exists in `registry/services.yaml`; add definition if missing
+5. **Sync** `.env` with vault markers if configured
+6. **Confirm** to user: service name, tier, and which projects can resolve it
+
+See `vault-standard.md` §8 for the full protocol and tier decision table.

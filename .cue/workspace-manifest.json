@@ -1,0 +1,55 @@
+{
+  "$schema": "cue-workspace-manifest",
+  "manifestVersion": "1.0",
+  "hub": {
+    "name": "cue",
+    "cueVersion": "3.0",
+    "updated": "2026-03-20"
+  },
+  "projects": {
+    "example-frontend": {
+      "path": "../example-frontend",
+      "language": "react",
+      "description": "Example React frontend — sample knowledge-article UI",
+      "installed": "2026-02-10"
+    },
+    "example-backend": {
+      "path": "../example-backend",
+      "language": "python",
+      "description": "Example Python backend — FastAPI orchestration, ExternalCRM integration, LLM authoring",
+      "installed": "2026-02-10"
+    },
+    "example-authoring-app": {
+      "path": "../example-authoring-app",
+      "language": "python",
+      "description": "Example authoring app — playground integration for contact-center workflows",
+      "installed": "2026-02-10"
+    },
+    "example-ml-app": {
+      "path": "../example-ml-app-frontend",
+      "language": "react",
+      "description": "example-ml-app frontend (Vite/React) — canonical hub key `example-ml-app` matches `docs/projects/example-ml-app/`",
+      "installed": "2026-03-20"
+    },
+    "example-ml-app-backend": {
+      "path": "../example-ml-app-backend",
+      "language": "python",
+      "description": "example-ml-app backend — FastAPI service for use cases, documents, credentials, and PromptStore prompts",
+      "installed": "2026-03-24"
+    },
+    "example-angular-app": {
+      "path": "../example-angular-app",
+      "language": "angular",
+      "description": "example-angular-app — Angular + NgRx + DesignSystem (register path for hub plans/knowledge; run install when adopting minimal spoke)",
+      "installed": "2026-03-20"
+    }
+  },
+  "vaultResolution": {
+    "order": [
+      "project .cue/vault/",
+      "hub .cue/vault/{project}/",
+      "hub .cue/vault/shared/"
+    ],
+    "description": "Credentials are resolved in this priority order. First match wins."
+  }
+}

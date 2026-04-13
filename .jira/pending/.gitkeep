@@ -1,0 +1,2 @@
+# This folder holds Jira API hook payloads
+# Files placed here will be picked up by CI/CD for Jira sync

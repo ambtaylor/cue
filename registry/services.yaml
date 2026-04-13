@@ -1,0 +1,259 @@
+# Cue Master Service Registry v2
+#
+# Single source of truth for all service definitions.
+# Each project selects a subset during `init-vault.py --interactive`.
+#
+# Schema per service:
+#   name          - Human-readable label
+#   description   - One-line explanation
+#   category      - Grouping for the picker UI (auth | ai | data | devops)
+#   depends_on    - Services auto-included when this service is selected
+#   auth_type     - Authentication strategy label
+#   fields        - Credential fields to prompt for
+#   env_mapping   - ENV_VAR: vault.dotted.path (or static value)
+#   health_check  - Connectivity verification config
+
+version: 2
+
+services:
+  crm:
+    name: "ExternalCRM (CRM proxy)"
+    description: "Case data, notes, attachments via ExternalCRM proxy"
+    category: data
+    depends_on: [duo]
+    auth_type: duo_oauth + api_token
+    fields:
+      - {name: api_token, prompt: "ExternalCRM API Token", secret: true}
+      - {name: proxy_url, prompt: "ExternalCRM Proxy URL", secret: false, default: "https://quicker-crm-proxy.example.com/v1/crm/query"}
+    env_mapping:
+      ExternalCRM_API_TOKEN: crm.api_token
+      DUO_CLIENT_ID: duo.client_id
+      DUO_CLIENT_SECRET: duo.client_secret
+      DUO_TOKEN_URL: duo.token_url
+    health_check:
+      strategy: http
+      method: GET
+      url_template: "{crm.proxy_url}"
+      auth: duo_oauth
+      expect_status: [200, 401]
+
+  duo:
+    name: "DUO OAuth"
+    description: "SSO token service for ExternalCRM and other internal APIs"
+    category: auth
+    fields:
+      - {name: client_id, prompt: "DUO Client ID", secret: false}
+      - {name: client_secret, prompt: "DUO Client Secret", secret: true}
+      - {name: token_url, prompt: "DUO Token URL", secret: false, default: "https://sso-dbbfec7f.sso.duosecurity.com/oauth/DI8RMCELL44IIKX3FH78/token"}
+    env_mapping:
+      DUO_CLIENT_ID: duo.client_id
+      DUO_CLIENT_SECRET: duo.client_secret
+      DUO_TOKEN_URL: duo.token_url
+    health_check:
+      strategy: oauth_token
+      url_field: duo.token_url
+      client_id_field: duo.client_id
+      client_secret_field: duo.client_secret
+
+  cx_playground:
+    name: "CX AI Playground"
+    description: "Unified LLM proxy (OpenAI/Anthropic/Google APIs)"
+    category: ai
+    auth_type: bearer_jwt
+    fields:
+      - {name: api_key, prompt: "CX Playground API Key (JWT)", secret: true}
+      - {name: endpoint, prompt: "CX Playground Endpoint", secret: false, default: "https://cxai-playground.example.com"}
+    env_mapping:
+      OPENAI_API_KEY: cx_playground.api_key
+      CXGENAI_PLAGROUND_KEY: cx_playground.api_key
+      CXPLAYGROUND_ENDPOINT: cx_playground.endpoint
+    health_check:
+      strategy: http
+      method: GET
+      url_template: "{cx_playground.endpoint}/health"
+      expect_status: [200]
+
+  prompt-store:
+    name: "PromptStore"
+    description: "LangChain prompt versioning and tracing"
+    category: ai
+    auth_type: api_key
+    fields:
+      - {name: api_key, prompt: "PromptStore API Key", secret: true}
+      - {name: endpoint, prompt: "PromptStore Endpoint", secret: false, default: "https://prompt-store.prod.usw2.plat.cxp.csco.cloud/api"}
+      - {name: project, prompt: "PromptStore Project Name", secret: false, default: "ccw_author"}
+    env_mapping:
+      LANGCHAIN_API_KEY: prompt-store.api_key
+      LANGCHAIN_ENDPOINT: prompt-store.endpoint
+      LANGCHAIN_TRACING_V2: "true"
+      LANGCHAIN_PROJECT: prompt-store.project
+    health_check:
+      strategy: http
+      method: GET
+      url_template: "{prompt-store.endpoint}/info"
+      headers: {x-api-key: "{prompt-store.api_key}"}
+      expect_status: [200]
+
+  prompt-store_aid:
+    name: "PromptStore (AID Workspace)"
+    description: "PromptStore prompt management for AID GraphRAG prompts — separate workspace from ExampleApp"
+    category: ai
+    auth_type: api_key
+    fields:
+      - {name: api_key, prompt: "PromptStore AID Workspace API Key", secret: true}
+      - {name: endpoint, prompt: "PromptStore Endpoint", secret: false, default: "https://prompt-store.prod.usw2.plat.cxp.csco.cloud/api"}
+      - {name: workspace, prompt: "Workspace label", secret: false, default: "aid"}
+    env_mapping:
+      PROMPT_STORE_AID_API_KEY: prompt-store_aid.api_key
+      PROMPT_STORE_AID_ENDPOINT: prompt-store_aid.endpoint
+
+  aid:
+    name: "AID (AI Document / Neo4j Knowledge Graph)"
+    description: "Neo4j-backed knowledge graph API for document ingestion, retrieval, and graph management"
+    category: data
+    auth_type: neo4j_basic
+    fields:
+      - {name: api_base, prompt: "AID Retrieval API Base URL (e.g. https://aid-retrieval-dev.example.com)", secret: false}
+      - {name: ingest_base, prompt: "AID Ingest API Base URL (e.g. https://aid-ingest-dev.example.com)", secret: false}
+      - {name: neo4j_uri, prompt: "Neo4j Bolt URI (e.g. neo4j://neo4j-prod:7687)", secret: false}
+      - {name: username, prompt: "Neo4j Username", secret: false, default: "neo4j"}
+      - {name: password, prompt: "Neo4j Password", secret: true}
+      - {name: database, prompt: "Default Neo4j Database Name for this project", secret: false}
+    env_mapping:
+      AID_API_BASE: aid.api_base
+      AID_API_INGEST_BASE: aid.ingest_base
+      AID_URI: aid.neo4j_uri
+      AID_USER: aid.username
+      AID_PASSWORD: aid.password
+      AID_DATABASE: aid.database
+    health_check:
+      strategy: http
+      method: GET
+      url_template: "{aid.api_base}/health"
+      expect_status: [200]
+
+  content-platform:
+    name: "ContentPlatform"
+    description: "Article publishing and search platform"
+    category: data
+    auth_type: session_key
+    fields:
+      - {name: api_base, prompt: "ContentPlatform API Base URL", secret: false}
+      - {name: search_url, prompt: "ContentPlatform Search URL", secret: false}
+      - {name: auth_url, prompt: "ContentPlatform Auth URL", secret: false}
+      - {name: client_id, prompt: "ContentPlatform Client ID", secret: false}
+      - {name: client_secret, prompt: "ContentPlatform Client Secret", secret: true}
+      - {name: kcs_user, prompt: "ContentPlatform KCS User", secret: false}
+      - {name: kcs_pass, prompt: "ContentPlatform KCS Password", secret: true}
+    env_mapping:
+      TZ_API_BASE: content-platform.api_base
+      TZ_SEARCH_URL: content-platform.search_url
+      TZ_AUTH_URL: content-platform.auth_url
+      TZ_CLIENT_ID: content-platform.client_id
+      TZ_CLIENT_SECRET: content-platform.client_secret
+      TZ_KCS_USER: content-platform.kcs_user
+      TZ_KCS_PASS: content-platform.kcs_pass
+    health_check:
+      strategy: http
+      method: GET
+      url_template: "{content-platform.api_base}/health"
+      expect_status: [200, 403]
+
+  mongodb:
+    name: "MongoDB"
+    description: "Document database for persistence"
+    category: data
+    auth_type: connection_string
+    fields:
+      - {name: uri, prompt: "MongoDB Connection URI", secret: true}
+      - {name: database, prompt: "MongoDB Database Name", secret: false}
+    env_mapping:
+      MONGO_URI: mongodb.uri
+      MONGO_DB: mongodb.database
+    health_check:
+      strategy: mongodb
+      uri_field: mongodb.uri
+
+  jira:
+    name: "Jira (Atlassian)"
+    description: "Project management and ticket tracking"
+    category: devops
+    auth_type: pat
+    fields:
+      - {name: url, prompt: "Jira Base URL", secret: false, default: "https://example-org.atlassian.net"}
+      - {name: email, prompt: "Jira Email", secret: false}
+      - {name: api_token, prompt: "Jira API Token / PAT", secret: true}
+      - {name: project_key, prompt: "Default Jira Project Key", secret: false, default: "ExampleApp"}
+    env_mapping:
+      JIRA_BASE_URL: jira.url
+      JIRA_TOKEN: jira.api_token
+      JIRA_EMAIL: jira.email
+    health_check:
+      strategy: http
+      method: GET
+      url_template: "{jira.url}/rest/api/3/myself"
+      auth: basic
+      auth_user_field: jira.email
+      auth_token_field: jira.api_token
+      expect_status: [200]
+
+  atlassian:
+    name: "Atlassian (Confluence)"
+    description: "Documentation wiki"
+    category: devops
+    auth_type: pat
+    fields:
+      - {name: url, prompt: "Confluence Base URL", secret: false, default: "https://example-org.atlassian.net"}
+      - {name: email, prompt: "Confluence Email", secret: false}
+      - {name: api_token, prompt: "Confluence API Token / PAT", secret: true}
+    env_mapping:
+      CONFLUENCE_URL: atlassian.url
+      CONFLUENCE_EMAIL: atlassian.email
+      CONFLUENCE_API_TOKEN: atlassian.api_token
+    health_check:
+      strategy: http
+      method: GET
+      url_template: "{atlassian.url}/wiki/rest/api/user/current"
+      auth: basic
+      auth_user_field: atlassian.email
+      auth_token_field: atlassian.api_token
+      expect_status: [200]
+
+  aid_cc_backend:
+    name: "AID Control Center Backend"
+    description: "FastAPI backend for AID CC — use case management, document ingestion, prompt generation"
+    category: data
+    depends_on: [aid, mongodb, prompt-store_aid]
+    auth_type: bearer_jwt
+    fields:
+      - {name: encryption_key, prompt: "Fernet Encryption Key for credential storage", secret: true}
+      - {name: aid_backend_url, prompt: "AID Backend URL", secret: false, default: "https://aid-backend-nprd.example.com"}
+      - {name: default_ai_model, prompt: "Default AI model for prompt generation", secret: false, default: "gpt-5.2"}
+      - {name: embedding_model, prompt: "Embedding model name", secret: false, default: "text-embedding-3-small"}
+    env_mapping:
+      ENCRYPTION_KEY: aid_cc_backend.encryption_key
+      AID_BACKEND_URL: aid_cc_backend.aid_backend_url
+      DEFAULT_AI_MODEL: aid_cc_backend.default_ai_model
+      EMBEDDING_MODEL: aid_cc_backend.embedding_model
+
+  webex_bot:
+    name: "Webex Bot"
+    description: "Webex messaging bot for AID knowledge retrieval"
+    category: ai
+    auth_type: bot_token
+    fields:
+      - {name: bot_token, prompt: "Webex Bot Access Token", secret: true}
+      - {name: bot_email, prompt: "Webex Bot Email", secret: false}
+      - {name: webhook_secret, prompt: "Webex Webhook Secret (optional)", secret: true}
+      - {name: aid_database, prompt: "AID Database for this bot", secret: false}
+    env_mapping:
+      WEBEX_BOT_TOKEN: webex_bot.bot_token
+      WEBEX_BOT_EMAIL: webex_bot.bot_email
+      WEBEX_WEBHOOK_SECRET: webex_bot.webhook_secret
+      WEBEX_AID_DATABASE: webex_bot.aid_database
+    health_check:
+      strategy: http
+      method: GET
+      url_template: "https://webexapis.com/v1/people/me"
+      headers: {Authorization: "Bearer {webex_bot.bot_token}"}
+      expect_status: [200]

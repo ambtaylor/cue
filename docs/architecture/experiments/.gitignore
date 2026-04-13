@@ -1,0 +1,5 @@
+# Experiment workspace files — not tracked in version control
+# Copy back to ../workspace.dsl when a design is finalized
+workspace.dsl
+workspace.json
+*.json

@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# depmap_boundaries — print scaffold boundary config hints from profile (stdout; use --write to create starter files).
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="${1:-.}"
+ROOT="$(cd "$ROOT" && pwd)"
+WRITE=""
+
+[[ "${2:-}" == "--write" ]] && WRITE="1"
+
+# shellcheck source=depmap_common.sh
+source "${SCRIPT_DIR}/depmap_common.sh"
+
+lang="$(depmap_detect_lang "$ROOT")"
+pf=""
+[[ -f "$ROOT/project-profile.md" ]] && pf="$ROOT/project-profile.md"
+[[ -z "$pf" && -f "$ROOT/profile.md" ]] && pf="$ROOT/profile.md"
+
+emit_ts() {
+  cat <<'EOF'
+/** Starter .dependency-cruiser.cjs — replace forbidden rules with project-specific boundaries. */
+/** @type {import('dependency-cruiser').IConfiguration} */
+module.exports = {
+  forbidden: [
+    {
+      name: 'no-node-modules',
+      severity: 'error',
+      comment: 'Placeholder rule; add feature/api/components boundaries per profile.',
+      from: {},
+      to: { path: 'node_modules' },
+    },
+  ],
+  options: { doNotFollow: { path: 'node_modules' } },
+};
+EOF
+}
+
+emit_py() {
+  cat <<'EOF'
+# Add under [tool.importlinter] in pyproject.toml — adjust package names to src layout.
+#
+# [tool.importlinter]
+# root_package = "src"
+#
+# [[tool.importlinter.contracts]]
+# name = "Layered architecture"
+# type = "layers"
+# layers = [
+#   "src.api",
+#   "src.orchestration",
+#   "src.agents",
+#   "src.services",
+#   "src.config",
+#   "src.utils",
+# ]
+EOF
+}
+
+case "$lang" in
+  typescript)
+    if [[ -n "$WRITE" ]]; then
+      if [[ -f "$ROOT/.dependency-cruiser.cjs" ]]; then
+        echo "depmap_boundaries: $ROOT/.dependency-cruiser.cjs already exists; refusing --write" >&2
+        exit 1
+      fi
+      emit_ts >"$ROOT/.dependency-cruiser.cjs"
+      echo "depmap_boundaries: wrote $ROOT/.dependency-cruiser.cjs" >&2
+    else
+      echo "### Profile: ${pf:-none}"
+      emit_ts
+    fi
+    ;;
+  python)
+    if [[ -n "$WRITE" ]]; then
+      echo "depmap_boundaries: Python contracts belong in pyproject.toml; printing snippet to stdout only." >&2
+      emit_py
+      exit 0
+    else
+      echo "### Profile: ${pf:-none}"
+      emit_py
+    fi
+    ;;
+  *)
+    echo "depmap_boundaries: unknown language; printing TS + Python templates." >&2
+    emit_ts
+    echo "---"
+    emit_py
+    exit 0
+    ;;
+esac

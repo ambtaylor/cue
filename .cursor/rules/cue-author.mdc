@@ -1,0 +1,41 @@
+---
+description: Cue system authoring standards — agent protocols, cursor rules, registry, knowledge files
+globs: "docs/_ai_system/**/*.md,.cursor/rules/*.mdc"
+---
+
+# CUE AUTHOR CONSTRAINTS
+
+When creating or editing Cue system files (agents, rules, knowledge, registry), enforce these standards.
+
+## Pattern Consistency
+
+- New agents follow the section structure of the closest existing agent (Title/Role, Overview, Triggers, Required Context, numbered sections, Handoff, Mitosis)
+- Language variant agents map every section from the source language — no silent drops
+- `.mdc` rules are compact summaries (~30–60 lines), not copies of agent files
+- Knowledge files follow the API Map format (Aliases, Auth, structured reference)
+
+## Token Budget
+
+- Agent files: ~5000 tokens max. Exceeding triggers Mitosis (split into sub-files)
+- `.mdc` rules: ~30–60 lines for glob-activated; keep concise
+
+## Mandatory Updates
+
+After every new agent or rule, update ALL of:
+1. `rule_registry.md` — correct track table + Cursor Rules table (for `.mdc`)
+2. `.cursorrules` — recognized shortcuts list (Step 0.0) + track table (Section 2)
+3. `cue-supervisor.mdc` — recognized list (Section 0) + routing table (Section 3)
+
+## Glob Validation
+
+- `.mdc` globs must match the actual file types the rule applies to
+- Verify no destructive overlap with existing rules
+- `alwaysApply: true` rules omit `globs`; glob-activated rules omit `alwaysApply`
+
+## What This Agent Skips
+
+Source-code gates do NOT apply: no test-first, no build verification, no story-first design, no file-size thresholds, no state/performance/memory checks.
+
+## Quality Gate
+
+Before handoff, verify: section structure matches template, token budget met, all registrations done, cross-references consistent, handoff block included.

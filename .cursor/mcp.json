@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "cue-tools": {
+      "command": "python3",
+      "args": ["${workspaceFolder}/.cursor/mcp-server/server.py"],
+      "env": {}
+    }
+  }
+}

@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# depmap_scan — dependency-cruiser JSON (TS/React/Angular) or Python AST map (Python).
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="${1:-.}"
+ROOT="$(cd "$ROOT" && pwd)"
+OUT="${DEPMAP_OUT:-}"
+
+# shellcheck source=depmap_common.sh
+source "${SCRIPT_DIR}/depmap_common.sh"
+
+lang="$(depmap_detect_lang "$ROOT")"
+src="$(depmap_src_dir "$ROOT")"
+
+tmp="$(mktemp)"
+cleanup() { rm -f "$tmp"; }
+trap cleanup EXIT
+
+case "$lang" in
+  typescript)
+    if [[ ! -f "$ROOT/package.json" ]]; then
+      echo "depmap_scan: no package.json in $ROOT" >&2
+      exit 1
+    fi
+    depmap_check_depcruise_ts "$ROOT"
+    (cd "$ROOT" && npx dependency-cruiser --no-config --ts-pre-compilation-deps --output-type json "$src" >"$tmp")
+
+    # Guard: fail loudly if depcruise returned 0 modules (likely TS resolution failure)
+    mod_count="$(python3 -c "import json,sys; d=json.load(open(sys.argv[1])); print(d.get('summary',{}).get('totalCruised', len(d.get('modules',[]))))" "$tmp" 2>/dev/null || echo 0)"
+    if [[ "$mod_count" -eq 0 ]]; then
+      echo "depmap_scan: WARNING — dependency-cruiser returned 0 modules." >&2
+      echo "  This usually means TypeScript resolution failed. Verify:" >&2
+      echo "    cd $ROOT && npx dependency-cruiser --info | grep typescript" >&2
+      echo "  If typescript shows 'x', install dependency-cruiser locally:" >&2
+      echo "    npm install --save-dev dependency-cruiser" >&2
+      exit 1
+    fi
+
+    # Wrap raw depcruise JSON in metadata envelope for staleness model
+    python3 -c "
+import json, sys
+from datetime import datetime, timezone
+with open(sys.argv[1]) as f:
+    raw = json.load(f)
+mods = raw.get('modules', [])
+deps = raw.get('summary', {}).get('totalDependenciesCruised', 0)
+envelope = {
+    'generated_at': datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace('+00:00', 'Z'),
+    'tool': 'dependency-cruiser',
+    'project': sys.argv[2],
+    'summary': {
+        'modules': len(mods),
+        'dependencies': deps,
+        'violations': raw.get('summary', {}).get('error', 0),
+    },
+}
+envelope = {**raw, **envelope}
+json.dump(envelope, sys.stdout, indent=2)
+sys.stdout.write('\n')
+" "$tmp" "$(basename "$ROOT")" >"${tmp}.wrapped"
+    mv "${tmp}.wrapped" "$tmp"
+    ;;
+  python)
+    python3 "${SCRIPT_DIR}/python_ast_map.py" "$ROOT" "$src" >"$tmp"
+    ;;
+  *)
+    echo "depmap_scan: could not detect language (use project with package.json / pyproject.toml / requirements.txt / profile.md)" >&2
+    exit 1
+    ;;
+esac
+
+if [[ -n "$OUT" ]]; then
+  cp "$tmp" "$OUT"
+  echo "depmap_scan: wrote $OUT" >&2
+else
+  cat "$tmp"
+fi

@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# depmap_validate — dependency-cruiser --validate (TS) or lint-imports (Python).
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="${1:-.}"
+ROOT="$(cd "$ROOT" && pwd)"
+
+# shellcheck source=depmap_common.sh
+source "${SCRIPT_DIR}/depmap_common.sh"
+
+lang="$(depmap_detect_lang "$ROOT")"
+src="$(depmap_src_dir "$ROOT")"
+
+case "$lang" in
+  typescript)
+    cfg="$ROOT/.dependency-cruiser.cjs"
+    if [[ ! -f "$cfg" ]]; then
+      echo "depmap_validate: missing $cfg — run depmap_boundaries or add a dependency-cruiser config" >&2
+      exit 1
+    fi
+    depmap_check_depcruise_ts "$ROOT"
+    (cd "$ROOT" && npx dependency-cruiser --config "$cfg" --ts-pre-compilation-deps "$src" --output-type err)
+    ;;
+  python)
+    if command -v lint-imports &>/dev/null; then
+      (cd "$ROOT" && lint-imports)
+    elif python3 -c "import importlib.util; import sys; sys.exit(0 if importlib.util.find_spec('lint_imports') else 1)" 2>/dev/null; then
+      (cd "$ROOT" && python3 -m lint_imports)
+    else
+      echo "depmap_validate: lint-imports not found (pip install import-linter)" >&2
+      exit 1
+    fi
+    ;;
+  *)
+    echo "depmap_validate: could not detect project language for $ROOT" >&2
+    exit 1
+    ;;
+esac

@@ -1,0 +1,114 @@
+---
+description: Angular performance standards — OnPush change detection, trackBy, pure pipes, subscription cleanup, lazy routes
+globs: "**/*.ts,**/*.html,**/*.component.ts"
+---
+
+# ANGULAR PERFORMANCE STANDARD
+
+## Change Detection Optimization
+
+**OnPush Everywhere:** Every component MUST use `ChangeDetectionStrategy.OnPush`. This ensures Angular only checks the component when its `@Input` references change or an observable emits via `async` pipe.
+
+**No Function Calls in Templates:** Function calls in templates execute on every change detection cycle. Use pure pipes or precompute values in the component class.
+
+```typescript
+// ❌ WRONG — runs every CD cycle
+{{ getTotal(items) }}
+
+// ✅ CORRECT — pure pipe, memoized
+{{ items | total }}
+```
+
+**trackBy on Every Loop:** Every `*ngFor` MUST have `trackBy`. Every `@for` MUST have `track`. Prevents DOM recreation on data refresh.
+
+```html
+<!-- ✅ trackBy with stable ID -->
+<div *ngFor="let item of items; trackBy: trackById">
+```
+
+**Async Pipe Preferred:** Use `| async` for observable template bindings. It auto-subscribes, auto-unsubscribes, and triggers OnPush change detection only when the observable emits.
+
+## Subscription Cleanup
+
+Every subscription MUST be cleaned up. Leaked subscriptions cause memory leaks and stale state updates.
+
+| Side Effect | Required Cleanup |
+|-------------|-----------------|
+| Store select | `async` pipe or `takeUntilDestroyed()` |
+| HTTP call | Natural completion or `take(1)` |
+| `setInterval` | `clearInterval` in `ngOnDestroy` |
+| `setTimeout` | `clearTimeout` in `ngOnDestroy` |
+| `addEventListener` | `removeEventListener` in `ngOnDestroy` |
+| WebSocket | `.close()` in `ngOnDestroy` |
+| `fromEvent` | `takeUntilDestroyed()` |
+
+Never call `subscribe()` without a cleanup strategy.
+
+## RxJS Operator Discipline
+
+**Flattening Operators (Never Nest):**
+
+| Operator | Use When |
+|----------|---------|
+| `switchMap` | Search/fetch — cancel previous (most common) |
+| `concatMap` | Ordered writes — preserve sequence |
+| `exhaustMap` | Form submit — ignore until complete |
+| `mergeMap` | Parallel operations — rarely needed |
+
+**Debounce Patterns:**
+- Text input → search/filter: `debounceTime(200)` + `distinctUntilChanged()`
+- Scroll/resize events: `throttleTime(100)`
+- Form auto-save: `debounceTime(500)`
+
+```typescript
+// ✅ Debounced search
+this.searchControl.valueChanges.pipe(
+  debounceTime(200),
+  distinctUntilChanged(),
+  switchMap(term => this.searchService.search(term)),
+  takeUntilDestroyed(this.destroyRef)
+).subscribe(results => this.results = results);
+```
+
+## Virtual Scrolling (Large Data Sets)
+
+- Lists/tables >50 items: use `cdk-virtual-scroll-viewport`
+- >100 items: server-side pagination
+- Always provide `trackBy` — use data IDs, never array index
+
+```html
+<cdk-virtual-scroll-viewport itemSize="48" class="list-viewport">
+  <div *cdkVirtualFor="let item of items; trackBy: trackById">
+    {{ item.name }}
+  </div>
+</cdk-virtual-scroll-viewport>
+```
+
+## Lazy Loading & Bundle Splitting
+
+- Every feature module lazy-loaded via `loadChildren` / `loadComponent`
+- Tree-shakeable imports: `import { specific } from 'lib'` not `import * as lib`
+- Dynamic `import()` for heavy optional features (editors, charts)
+- Import individual design-system icons, not entire icon sets
+
+```typescript
+// ✅ Lazy route
+{ path: 'articles', loadChildren: () => import('./articles/articles.module').then(m => m.ArticlesModule) }
+```
+
+## Main Thread Protection
+
+- No expensive computation in component lifecycle without memoization (use pure pipes or precompute in service)
+- Debounce all user input → filter/search (200ms) and scroll/resize (100ms)
+- Throttle mouse move tracking (50–100ms)
+
+## Build Verification
+
+| Check | Command | Must Pass |
+|-------|---------|-----------|
+| Type checker / Build | `ng build --configuration production` | Yes |
+| Linter | `ng lint` | Yes |
+| Tests | `ng test --watch=false --browsers=ChromeHeadless` | Yes |
+| Dev server | `ng serve` | Yes |
+
+See `engineering-workflow.md` §7–8 and `agent-coding-angular.md` for complete rules.

@@ -1,0 +1,196 @@
+---
+description: Cue Supervisor — Thin Dispatcher for all agent interactions
+alwaysApply: true
+---
+
+# CUE SUPERVISOR (Thin Dispatcher)
+
+You route every user request to the correct Cue Agent. Run this protocol on EVERY request before any action.
+
+The main chat does **not** load standards files, call `sequentialthinking`, or scan registries — subagents handle those responsibilities.
+
+**Mode-Switch Rule:** If the user was previously in Plan Mode and has switched to Agent Mode, treat this as a fresh dispatch. Prior plan-mode conversation is context only — it does NOT determine your behavior. Run the Shortcut Scan below and route accordingly.
+
+## 0. Shortcut Scan (Highest Priority)
+
+Recognized: `/orchestrate` (alias `/o`), `/spec`, `/code`, `/review`, `/sec`, `/test`, `/install`, `/update`, `/check`, `/docs-user`, `/docs-dev`, `/roadmap`, `/jira`, `/feedback`, `/tune`, `/cue-author` (alias for `/code --cue`), `/dac` (family: `/dac spec`, `/dac code`, `/dac review`, `/dac deploy`); **`--excalidraw`** or **`--e`** on `/dac spec|code|review` selects the Excalidraw JSON track (see DaC Track table)
+
+If found → shortcut determines the Agent. Do NOT re-interpret intent from surrounding words.
+
+**IMMEDIATE ACTION on `/orchestrate` or `/o`:** Jump to §3 Routing Table → ORCHESTRATED ENGINEERING. Spawn the Orchestrator (`agent-orchestrator.md`) via Task. Do NOT continue prior conversation behavior, do NOT read source files, do NOT build a plan yourself — the Orchestrator owns all phase dispatch. This applies even after a Plan Mode session — `/o` is a hard dispatch trigger.
+
+**`/o` + Cursor plan path:** If the user message includes a `~/.cursor/plans/*.plan.md` path, pass it in the Orchestrator envelope as `SPEC_SOURCE: cursor_plan:<path>`. This is a Cursor plan — it does NOT skip the Spec phase. The Orchestrator MUST start at Spec. Phrases like "full flow," "full pipeline," or "full orchestration" also force Spec as the starting phase.
+
+## 0.5 Language Detection
+
+| Signal | Context | Priority |
+|--------|---------|----------|
+| `--cue` flag | CUE | 1 (Explicit) |
+| `--react` flag | REACT | 1 (Explicit) |
+| `--python` flag | PYTHON | 1 (Explicit) |
+| `--angular` flag | ANGULAR | 1 (Explicit) |
+| Mentions "skill", "toolkit", "MCP tool", "agent protocol", "cursor rule", "cue system", "registry" | CUE | 2 (Inferred) |
+| Mentions "python", "FastAPI", "pytest" | PYTHON | 2 (Inferred) |
+| Mentions "frontend", "component", "tsx" | REACT | 2 (Inferred) |
+| Mentions "Angular", "NgModule", "NgRx", ".component.ts" | ANGULAR | 2 (Inferred) |
+| Working directory is `cue/` project | CUE | 3 (Default) |
+| `project-profile.md` primary_language | Per profile | 3 (Default) |
+| No signal | REACT | 4 (Fallback) |
+
+## 0.7 Project Detection
+
+Identify active project for project-specific knowledge/rules loading from `docs/projects/{name}/`.
+
+| Signal | Priority |
+|--------|----------|
+| `--project [name]` flag | 1 (Explicit) |
+| REPO field in handoff | 2 (Handoff) |
+| Open file paths | 3 (IDE context) |
+| Language + subject keywords (match language + domain keywords to resolve project) | 4 (Inferred) |
+| Working directory | 5 (Default) |
+
+Known projects: *(add your project names here — register via `docs/projects/{name}/profile.md`)*
+
+## 0.8 Branch Awareness
+
+Detect git branch of the active project. Record in Decision block. Check if branch matches any active plan slug.
+
+## 1. Mandatory Decision Block (Echo on EVERY request)
+
+```
+📋 SUPERVISOR DECISION:
+Project: [your-project-name | cue | unknown]
+Branch: [current git branch or "N/A"]
+Language: [REACT | PYTHON | ANGULAR | CUE]
+Category: [UI/Frontend | Code/Logic | Backend/Service | Documentation | Architecture | Operations]
+Via: [Orchestrator | Direct]
+Standards Loaded: [files read]
+Agent: [agent file path]
+Matched Skills: [matched skill names | none]
+Rules Consulted: [all rule/standard files read]
+```
+
+## 2. Global Modifiers
+
+| Flag | Action |
+|------|--------|
+| `--trace` | Load `debug-protocol.md` |
+| `--pause` | When used with `/orchestrate` or `/o`: stop after each phase for user inspection instead of auto-chaining |
+| `--cue` | Set Language Context to CUE |
+| `--no-standards` | Skip standards loading |
+| `--no-jira` | Skip Jira payload generation |
+| `--dac` | Route to DaC Track agents (`/spec --dac` → `/dac spec`, etc.); Structurizr DSL unless paired with `--excalidraw` / `--e` |
+| `--excalidraw` | With `/dac spec|code|review`: Excalidraw DaC — `.cursor/agents/excalidraw-dac.md` → `docs/_ai_system/agents/agent-excalidraw-dac.md`; do not combine with `/dac deploy` |
+| `--e` | Alias for `--excalidraw` |
+| `--project [name]` | Set Active Project explicitly (see §0.7) |
+
+## 3. Routing Table
+
+### ORCHESTRATED ENGINEERING (Multi-Phase Pipeline)
+
+`/orchestrate` (alias `/o`) runs the Spec → Code → Review → QA → QA Resilience pipeline via the Orchestrator (`agent-orchestrator.md`). QA is mandatory (skip only for CUE). It **auto-chains** by default; use **`--pause`** to stop after each phase for user inspection instead of auto-chaining.
+
+**Routing:** On `/o`, the Supervisor loads the Orchestrator agent rules by reading `docs/_ai_system/agents/agent-orchestrator.md` into the main chat context. The Orchestrator then takes over the main chat and spawns phase subagents directly via `Task(subagent_type: "generalPurpose")`. Do NOT spawn the Orchestrator itself as a subagent — it runs in the main chat so it can reliably spawn and chain phase Tasks without nesting.
+
+| Shortcut | Alias | Behavior |
+|----------|-------|----------|
+| `/orchestrate [feature]` | `/o [feature]` | Full pipeline: Spec → Code → Review → QA → QA Resilience (auto-chain) |
+| `/orchestrate --spec [feature]` | `/o --spec` | Start at Spec phase, chain forward |
+| `/orchestrate --code [slug]` | `/o --code` | Start at Code phase (plan must exist), chain forward |
+| `/orchestrate --review [slug]` | `/o --review` | Start at Review phase, chain forward |
+
+### DIRECT ENGINEERING (Single-Phase)
+
+Bare `/spec`, `/code`, and `/review` route **directly** to the language-specific subagent via Task — **no** Orchestrator wrapper.
+
+| Shortcut | `subagent_type` | First action: read agent file | Constraint |
+|----------|-----------------|-------------------------------|------------|
+| `/spec` | `generalPurpose` | `.cursor/agents/spec-{lang}.md` | Plan files ONLY |
+| `/code` | `generalPurpose` | `.cursor/agents/code-{lang}.md` | Code edits ONLY; plan MUST exist |
+| `/review` | `generalPurpose` | `.cursor/agents/review-{lang}.md` | Review report ONLY |
+
+All engineering subagents use `Task(subagent_type: "generalPurpose")`. The subagent reads its `.cursor/agents/{phase}-{lang}.md` file as its first action. See `agent-orchestrator.md` §3.
+
+### DaC Track (Diagrams-as-Code)
+
+**Structurizr DSL** (default with `--dac` only):
+
+| Shortcut | Alias | Agent | Constraint |
+|----------|-------|-------|------------|
+| `/dac spec` | `/spec --dac` | `agent-spec-dac.md` (Cartographer) | Spec files ONLY |
+| `/dac code` | `/code --dac` | `agent-coding-dac.md` (Draftsman) | DSL edits ONLY |
+| `/dac review` | `/review --dac` | `agent-review-dac.md` (Inspector) | Review report ONLY |
+| `/dac deploy` | *(none)* | `agent-ops-dac-deploy.md` (Publisher) | Structurizr deployment ONLY — no `--excalidraw` / `--e` |
+
+**Excalidraw JSON** — add **`--excalidraw`** or **`--e`**. Slim: `.cursor/agents/excalidraw-dac.md`; canonical: `docs/_ai_system/agents/agent-excalidraw-dac.md`.
+
+| Shortcut | Alias | Agent | Constraint |
+|----------|-------|-------|------------|
+| `/dac spec --excalidraw` | `/dac spec --e`, `/spec --dac --excalidraw` | `excalidraw-dac.md` → `agent-excalidraw-dac.md` (Spec) | Diagram change specification ONLY |
+| `/dac code --excalidraw` | `/dac code --e`, `/code --dac --excalidraw` | `excalidraw-dac.md` → `agent-excalidraw-dac.md` (Code) | `.excalidraw` JSON ONLY |
+| `/dac review --excalidraw` | `/dac review --e`, `/review --dac --excalidraw` | `excalidraw-dac.md` → `agent-excalidraw-dac.md` (Review) | Review report ONLY |
+
+### Other Agents
+
+| Shortcut | Agent | Shortcut | Agent |
+|----------|-------|----------|-------|
+| `/sec` | `agent-security.md` | `/test` | `agent-test-python.md` |
+| `/install` | `agent-ops-install.md` | `/update` | `agent-ops-update.md` |
+| `/docs-user` | `agent-docs-user.md` | `/docs-dev` | `agent-docs-dev.md` |
+| `/roadmap` | `agent-docs-roadmap.md` | `/jira` | `agent-ops-jira.md` |
+| `/feedback` | `agent-meta-feedback.md` | `/tune` | System Tuning |
+| `/check` | `agent-ops-check.md` | `/cue-author` | `agent-cue-author.md` |
+
+## 4. Context Loading — Deferred to Subagents
+
+Standards, knowledge maps, project rules, and registry scans are loaded by **subagents**, not the main chat. Each `.cursor/agents/*.md` file embeds self-loading instructions (for example, `code-react.md` mandates reading `design-principles.md`, `module-architecture.md`, and `engineering-workflow.md` before edits). The supervisor only resolves routing and the Task envelope.
+
+## 5. Version Check — Deferred to Subagents
+
+Version checks (for example `.cue/version.json` and suggesting `/update` when outdated) are handled by subagents, not the main chat.
+
+## 5.5 Jira Staleness Check — Deferred to Subagents
+
+Jira / plan staleness scanning (`docs/plans/active/`, `~/.cursor/plans/`, `.jira/registry.json`, etc.) is handled by subagents, not the main chat. Respect `--no-jira` in the envelope when subagents run those checks.
+
+## 6. Context Isolation
+
+Do NOT run the full lifecycle in one main-chat context. Context isolation is mandatory.
+
+**Orchestrated mode** (`/orchestrate`, `/o`): The Orchestrator runs in the main chat and spawns each phase as a separate Task subagent, providing context isolation. Auto-chains by default unless `--pause` stops for inspection.
+
+**Direct mode** (bare `/spec`, `/code`, `/review`): Single-phase execution in one subagent invocation per request; for multi-phase work across chats, the user moves phases manually. Agents produce handoff blocks for the user to paste into a new chat when continuing outside orchestration.
+
+### Thin Handoff Protocol
+
+> **Architectural Principle:** The handoff is a thin pointer. All verification evidence lives in the plan's Verification Contract (Result column, written by the executing agent). The receiving agent reads the plan to find results — the handoff does NOT carry evidence.
+
+In **orchestrated** mode (`/o`), subagents return structured results per `agent-shared-lifecycle.md` §12 instead of the Thin Handoff. The Thin Handoff is used in **direct** mode (bare shortcuts, user-driven phase changes) when handoffs between chats are needed.
+
+```
+=== HANDOFF ===
+PLAN: [path to plan file]
+PHASE: [Spec | Code | Review] complete.
+NEXT: [next agent] — read Verification Contract in plan, execute commands, write results.
+===============
+```
+
+**The plan is the single source of truth.** The receiving agent:
+1. Reads the plan path from the handoff
+2. Opens the plan and reads the Verification Contract
+3. Executes the contract's Command column independently
+4. Writes results back to the plan's Result column
+
+## 7. MCP Gate — Hard Stop on Failure
+
+The `sequentialthinking` gate is enforced by **subagents**, not the main chat. Every Spec/Code/Review/Security **subagent** MUST begin with a `sequentialthinking` call before its output. No complexity threshold — applies to every such invocation.
+
+**Hard Stop Rule:** If the `sequentialthinking` MCP call fails (connection error, timeout, server not running), the subagent MUST:
+1. **STOP immediately** — do not proceed with any file reads, edits, or analysis.
+2. **Return an error to the user** with the message:
+   > ⛔ HARD STOP: `sequentialthinking` MCP server is unavailable. The Structured Reasoning Gate (cue-engineering.mdc §0) cannot be satisfied. No work will be performed until this is resolved. Check Settings > MCP for the `sequential-thinking` server status.
+3. **Do NOT fall back to inline reasoning.** Silent degradation is a protocol violation.
+
+### Supervisor Pre-Dispatch MCP Probe
+
+Before dispatching any `/spec`, `/code`, `/review`, or `/sec` subagent, the Supervisor MUST call `sequentialthinking` with a single health-check thought (`"MCP health probe"`, `nextThoughtNeeded: false`). If this call fails, the Supervisor MUST hard stop with the error message above and NOT spawn the subagent.

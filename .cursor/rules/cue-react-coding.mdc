@@ -1,0 +1,79 @@
+---
+description: React/TypeScript coding standards — state management, architecture, file thresholds
+globs: "**/*.tsx,**/*.ts,**/*.jsx"
+---
+
+# REACT CODING STANDARDS
+
+## State Management Architecture
+
+### Single Source of Truth
+Shared state MUST use a single React Context Provider. Independent hook instances holding their own `useState` for shared state are prohibited.
+
+### No Parallel State Systems
+Never maintain two state systems for the same data. One canonical source; derived views computed via `useMemo`.
+
+### Minimal State Layers
+Max 2 layers: persistence (localStorage/API) → React state (Context). Derived data = `useMemo`, not additional state.
+
+### Effect Discipline
+- Never suppress `exhaustive-deps` warnings
+- >3 dependencies = effect does too much; refactor
+- Prefer `useMemo`/computed values over effects that sync state-from-state
+
+### Initialization Idempotency
+Check persisted state before applying defaults. Persistence layer is the tiebreaker. Never use `useRef(false)` as a "run once" guard for logic that must survive remounts.
+
+### Provider Placement
+Place Context Providers in the app shell, not inside pages. Providers inside pages lose state on navigation.
+
+## Component Library Rules
+- Use the project's design system components for layout/chrome — no custom CSS replacements
+- No modals or popups (inline expansion only; exception: system-level toasts)
+- Colors from centralized constants, never hardcoded
+- Accordion pattern for content expansion
+
+## File Size Thresholds
+
+| File Type | Target | WARN | REJECT | HARD STOP |
+|-----------|--------|------|--------|-----------|
+| Component (.tsx) | 150–200 | 300 | 500 | 800 |
+| Hook (use*.ts) | 80–120 | 200 | 300 | 500 |
+| Utility (.utils.ts) | 50–100 | 150 | 250 | 400 |
+| Types (.types.ts) | 30–60 | 100 | 200 | 300 |
+
+Files exceeding REJECT require written justification. HARD STOP = unconditional split.
+
+## Story-First Design
+Create Storybook story BEFORE implementation with states: Default, Empty, Loading, WithItems.
+
+## File Structure
+```
+src/features/[slug]/
+├── [Module].tsx           # ~150 lines
+├── [Module].stories.tsx
+├── [Module].test.ts
+├── [Module].types.ts
+├── use[Module].ts         # Business logic hook
+└── components/            # Sub-components
+```
+
+## Config Extraction
+Data definitions (field schemas, credential shapes, form configs, dropdown options) go in `.config.ts` files, not inline in components. Components import configs.
+
+## Module Registration
+Every section module registered in `cue.config.ts` with id, label, component, category, defaultOrder.
+
+## Data, Console, Imports & Constants
+
+| Topic | Rule |
+|-------|------|
+| Async / server data | NEVER `useEffect` + `useState` for loading or fetching. MUST use TanStack Query, SWR, or the project-approved data library (cache, dedupe, stale time, errors/retry). |
+| Console | NEVER `console.log` / `console.error` / `console.warn` in production paths. MUST use structured logging, toast, error boundary, or project logging service. |
+| Related local state | 3+ related `useState` in one component/hook for the same feature workflow → MUST prefer `useReducer` (or equivalent) when transitions are coupled. |
+| Dead exports | NEVER export symbols with zero importers (misleading public API). CI may enforce via knip/ts-prune. |
+| Import order | React/JSX first → third-party → aliased local (`@/…`) → relative; optional alphabetical tie-break within groups (INFO). |
+| Path aliases | When `tsconfig` / Vite defines aliases, MUST use them for cross-feature imports; avoid `../../../` (3+ relative levels) except rare, documented cases (WARN). |
+| Magic numbers | Repeated literals (timing, pagination, layout thresholds) → named constants or shared config module. |
+
+See `agent-coding.md` for complete rules including render optimization, memory safety, context granularity, and handoff protocol.

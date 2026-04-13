@@ -1,0 +1,62 @@
+---
+description: Cue Module Architecture — component registry, portal focus-to-top layout, persistence
+globs: "**/*.tsx"
+---
+
+# MODULE ARCHITECTURE (Dynamic Module System)
+
+## Component Registry Pattern
+
+Decouple string identifiers (saved in preferences) from React components:
+
+```typescript
+interface ModuleDefinition {
+  id: string;
+  label: string;
+  component: ComponentType;
+  icon?: ComponentType;
+  category: 'workspace' | 'tools' | 'settings' | 'operations';
+  defaultOrder: number;
+  metadata?: { description?: string; helpContent?: string };
+}
+```
+
+Register modules in `cue.config.ts`. Render via registry lookup: `MODULE_REGISTRY.get(moduleId)`.
+
+## Layout State
+
+```typescript
+interface LayoutState {
+  order: string[];           // Module IDs in display order
+  collapsed: Set<string>;    // Collapsed modules
+  focusedModule: string | null;
+}
+```
+
+## Portal Focus-to-Top
+
+When user expands a module (if `dynamicReorder` enabled): remove from current position, insert at top, persist new order. Module order stored in user preferences (`portalOrder` / `layoutOrder`).
+
+## Persistence
+
+Store in localStorage key `cue_user_preferences_v1`. Schema includes: layout order, pinned modules, collapsed defaults, density preference, theme, animation toggle, onboarding state.
+
+## Module Portability
+
+- Page layouts filter by category: `<CueLayout category="workspace" />`
+- Navigation modes: accordion (all on page), tabs, or pages (each module = route)
+- Module-to-page promotion: users can "pin" a module to left navigation
+
+## Animation
+
+Use Framer Motion `Reorder.Group` with `layout` transition for smooth reordering.
+
+## Performance Requirements
+
+- Modules rendered via registry MUST be wrapped in `React.memo`
+- Expanding one module MUST NOT re-render siblings
+- Callbacks from layout to modules stabilized with `useCallback`
+- Collapsed modules render header only (conditional render, not CSS hide)
+- >10 simultaneous modules: consider virtualizing the module list
+
+See `module-architecture.md` for complete schema, animation examples, and implementation checklist.

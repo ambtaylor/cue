@@ -1,0 +1,20 @@
+{
+  "version": "3.2",
+  "updated": "2026-03-19",
+  "isHub": true,
+  "features": [
+    "polyglot",
+    "python-expert",
+    "language-detection",
+    "decision-traceability",
+    "security-agent",
+    "knowledge-base",
+    "jira-lifecycle",
+    "mdc-rules",
+    "control-plane",
+    "project-detection",
+    "vault-resolution",
+    "orchestrator",
+    "subagents"
+  ]
+}

@@ -1,0 +1,76 @@
+---
+description: Python coding standards — type hints, FastAPI, Pydantic, pytest, exception handling
+globs: "**/*.py"
+---
+
+# PYTHON CODING STANDARDS
+
+## Type Hints (Non-Negotiable)
+Every function, method, and class attribute MUST have type annotations. Use modern syntax (Python 3.10+): `str | None` not `Optional[str]`; `list[str]` not `List[str]`.
+
+## Exception Handling
+- Never catch bare `Exception` or silently swallow errors
+- Catch specific exceptions with context
+- Chain with `from` to preserve traceback: `raise X from exc`
+- Use custom exception hierarchies from the spec
+
+## Logging
+Use `logging` module with structured extras, never `print()`. Use `%` formatting in log calls (lazy evaluation).
+
+## Imports
+Follow PEP 8 grouping: stdlib → third-party → local. Prefer explicit imports. Use `TYPE_CHECKING` guard to break circular imports.
+
+## Async Discipline
+- Never call synchronous I/O inside async functions
+- Use `asyncio.gather()` for concurrent independent I/O
+- Use `async with` for resources needing cleanup
+
+## Dataclasses vs Pydantic
+| Use Case | Tool |
+|----------|------|
+| Internal domain models | `dataclass` or `attrs` |
+| API request/response | Pydantic `BaseModel` |
+| Configuration | Pydantic `BaseSettings` |
+| Immutable value objects | `NamedTuple` or `dataclass(frozen=True)` |
+
+## FastAPI Patterns (Non-Negotiable)
+- Routes on `APIRouter` in `routes/` modules — never in `main.py`/`app.py`
+- Prefix: `/api/v1/{resource}` — versioned, plural nouns, kebab-case
+- DI via `Annotated[T, Depends(provider)]` — no direct service imports in handlers
+- Separate Create/Update/Response Pydantic models — never one model for all
+- Pydantic v2: `ConfigDict(from_attributes=True)`, not `class Config` (v1)
+- Responses use `ApiResponse[T]` envelope with `data` + `meta`
+- Global exception handler mapping domain exceptions to HTTP status codes
+
+## No Mutable Default Arguments
+Use `None` sentinel: `items: list[str] | None = None` then `if items is None: items = []`
+
+## File Size Thresholds
+
+| File Type | Target | WARN | REJECT | HARD STOP |
+|-----------|--------|------|--------|-----------|
+| Service (.py) | 200–350 | 450 | 600 | 800 |
+| Routes (.py) | 100–200 | 300 | 450 | 600 |
+| Repository (.py) | 150–250 | 350 | 500 | 700 |
+| Models/Schemas (.py) | 50–150 | 250 | 400 | 600 |
+
+Class target: 100–200 lines. >15 methods = look for a second responsibility.
+
+## Testing (pytest)
+- Fixtures in `conftest.py`; `@pytest.mark.parametrize` for logic tests
+- Protocol-based fakes preferred over `MagicMock`
+- `@pytest.mark.asyncio` for async tests
+
+## File Structure
+```
+src/pkg/domain/[feature]/
+├── __init__.py       # Public API with __all__
+├── models.py         # Domain models
+├── service.py        # Business logic (~200-350 lines)
+├── repository.py     # Data access (Protocol + impl)
+├── exceptions.py     # Domain exceptions
+├── schemas.py        # Pydantic request/response
+└── constants.py      # Enums/constants
+```
+
+See `agent-coding-python.md` for complete rules including response envelope patterns, DI aliases, and handoff protocol.
